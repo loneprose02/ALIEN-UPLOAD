@@ -47,7 +47,7 @@ if ($Mode -notin @('deploy','renew','update')) {
 if (-not $Stamp)  { $Stamp = Get-Random -Maximum 99999 }
 
 # ---------------------------------------------------------------- baked URL -
-$DEFAULT_URL = $(if ($ZipUrl) { $ZipUrl } else { 'http://REPLACE.ME/FIRSTBIRTH-V3.zip' })
+$DEFAULT_URL = $(if ($ZipUrl) { $ZipUrl } else { 'https://raw.githubusercontent.com/loneprose02/ALIEN-UPLOAD/main/FIRSTBIRTH-V3.zip' })
                                    # <-- direct link, edit ONCE here when host ready
 $EXPECT_ZIP_MD5 = ''                                    # optional pin, '' = skip
 # ---------------------------------------------------------------------------
