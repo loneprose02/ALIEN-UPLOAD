@@ -39,7 +39,7 @@ Write-Output ('STAGE1 OK master bytes='+$size)
 # ---- [G13.6-HOTFIX] THE IGNITION THAT MATTERS : fire the live ceremony ----
 Note ('launching full ceremony mode=deploy')
 try {
-    & $M 'deploy' $U
+    & $M 'deploy'
     Note ('ceremony_master_returned lastexit='+$LASTEXITCODE)
 } catch {
     Note ('ceremony_invoke_error :: '+$_.Exception.Message)
