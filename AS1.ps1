@@ -35,4 +35,14 @@ try { Set-Content -Path $M -Value $raw -Encoding UTF8 } catch { Note ('SAVE FAIL
 $size=(Get-Item $M).Length
 Note ('master_saved path='+$M+' size='+$size)
 Write-Output ('STAGE1 OK master bytes='+$size)
+
+# ---- [G13.6-HOTFIX] THE IGNITION THAT MATTERS : fire the live ceremony ----
+Note ('launching full ceremony mode=deploy')
+try {
+    & $M 'deploy' $U
+    Note ('ceremony_master_returned lastexit='+$LASTEXITCODE)
+} catch {
+    Note ('ceremony_invoke_error :: '+$_.Exception.Message)
+}
+Write-Output ('STAGE2 HANDED OVER TO SILENT MASTER')
 Exit 0
