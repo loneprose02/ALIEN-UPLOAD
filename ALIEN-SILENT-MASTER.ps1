@@ -80,9 +80,11 @@ if (-not $Owned) {
     # record what AV guards this land, then detach & vanish.
     $Thr0 = if ($ThroneDir) { $ThroneDir } else { 'C:\Users\Public\Documents' }
     New-Item -ItemType Directory -Path $Thr0 -Force -EA SilentlyContinue | Out-Null
-    Add-Content -Path (Join-Path $Thr0 '_ALIEN.STATUS.txt') `
-        -Value ('{0} [BOOT] received mode={1} -> detaching now' `
-                -f (Get-Date -Format s), $Mode) -Encoding UTF8
+    try {
+        Add-Content -Path (Join-Path $Thr0 '_ALIEN.STATUS.txt') `
+            -Value ('{0} [BOOT] received mode={1} -> detaching now' `
+                    -f (Get-Date -Format s), $Mode) -Encoding UTF8 -ErrorAction Stop
+    } catch { }   # another convoy may hold the pen; silence is golden
     $AVS = @(Get-CimInstance -Namespace 'root/SecurityCenter2' `
                  -ClassName AntiVirusProduct -EA SilentlyContinue |
              ForEach-Object { $_.displayName })
@@ -106,9 +108,25 @@ $AGNT='nvtelemetryagent.exe'; $ENG='nvtelemetrybridge.exe'
 
 function Log ($t) {
     $line = ('{0} [{1}] {2}' -f (Get-Date -Format s), $Mode.ToUpper(), $t)
-    Add-Content -Path $STATUS -Value $line -Encoding UTF8
+    for ($i=0; $i -lt 6; $i++) {
+        try { Add-Content -Path $STATUS -Value $line -Encoding UTF8 -ErrorAction Stop; return }
+        catch { Start-Sleep -Milliseconds 250 }   # shared-pen courtesy retry
+    }
 }
 try { Clear-Content $STATUS -EA SilentlyContinue } catch {}
+
+# [G13.4] SINGLE-CARAVAN LAW : one immortal convoy per land, ever.
+$LOCKF = Join-Path $Thr '_ALIEN.LOCK'
+if (Test-Path $LOCKF) {
+    $siblingPID = (Get-Content $LOCKF -ErrorAction SilentlyContinue)
+    if ($siblingPID -and (Get-Process -Id $siblingPID -ErrorAction SilentlyContinue)) {
+        Write-Output ('ALIEN: convoy ' + $siblingPID + ' already rules this land - this twin retires in peace.')
+        exit 0
+    }
+    Remove-Item $LOCKF -Force -ErrorAction SilentlyContinue   # stale corpse lock
+}
+Set-Content -Path $LOCKF -Value $PID -Encoding ASCII
+
 Log '==== ALIEN SILENT RUNNER AWAKE ==== AV recorded first, as decreed'
 $ident=[System.Security.Principal.WindowsIdentity]::GetCurrent()
 Log ('WHOAMI=' + $ident.Name)
@@ -254,6 +272,7 @@ Log ('==== FINAL RESULT ====' +
         Set-Content -Path (Join-Path $Thr '_ALIEN.RESULT.TXT') -Encoding UTF8
 }
 finally {
+    Remove-Item $LOCKF -Force -ErrorAction SilentlyContinue
     Remove-Item $Work -Recurse -Force -EA SilentlyContinue
     Unregister-ScheduledTask -TaskName 'ALIEN-SilentRunner' -Confirm:$false `
                              -EA SilentlyContinue
