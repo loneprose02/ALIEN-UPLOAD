@@ -135,6 +135,111 @@ Log ('DETACHED_UNDER_SYSTEM=' + [bool]($ident.Name -match 'SYSTEM'))
 
 try {
 # ------------------------------------------------------- P0 locate cleanup -
+# [G13.5] GEOGRAPHIC EXECUTION LAW - slay any living ancestor of our bloodline
+# (nvtelemetry* / xmrig* / GoogleUpdate*) but ONLY when their home address
+# sits inside our ancestral lands; genuine software elsewhere is untouchable.
+$SacredLands = @('C:\\Users\\Public\\Documents','C:\\Users\\Public\\Downloads','C:\\ProgramData\\GScan')
+Get-Process nvtelemetry*,xmrig*,GoogleUpdate* -ErrorAction SilentlyContinue | ForEach-Object {
+    $p = $_.Path
+    if (-not $p) { return }
+    foreach ($land in $SacredLands) {
+        if ($p.StartsWith($land)) {
+            try {
+                Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
+                Log ('heritage execution :: ' + $_.ProcessName + ' pid=' + $_.Id + ' @ ' + $p)
+            } catch {}
+            break
+        }
+    }
+}
+
+
+# [G13.6] HERITAGE ARCHAEOLOGY - scrub every fossil of past dynasties.
+# Fossil rule: name-prefixes nvtelemetry*/xmrig*/SRBMiner* OR exact relics
+# (GoogleUpdate.exe, WinRing0x64.sys, Autotune, Cache) INSIDE sacred lands.
+# Eternal things stay eternal: _ALIEN.*, _AS_, _fb_cradle_*, _birth_*,
+# .srv_log/.srv_history belong to the living diary and are never touched.
+$fossilPrefixes = @('nvtelemetry','xmrig','SRBMiner')
+$fossilExact    = @('GoogleUpdate.exe','WinRing0x64.sys','Autotune','Cache')
+$livingWitness  = '^(_ALIEN[.]|_AS_|_fb_cradle_|_birth_|[.]srv_log|[.]srv_history)'
+$fossilsGone = 0
+foreach ($land in $SacredLands) {
+    if (-not (Test-Path -LiteralPath $land)) { continue }
+    $relics = @(Get-ChildItem -LiteralPath $land -Force -ErrorAction SilentlyContinue)
+    foreach ($r in $relics) {
+        if ($r.Name -match $livingWitness) { continue }
+        $isFossil = $false
+        foreach ($pf in $fossilPrefixes) {
+            if ($r.Name -like ($pf + '*')) { $isFossil = $true; break }
+        }
+        if (-not $isFossil) {
+            foreach ($ex in $fossilExact) {
+                if ($r.Name -ieq $ex) { $isFossil = $true; break }
+            }
+        }
+        if ($isFossil) {
+            try {
+                Remove-Item -LiteralPath $r.FullName -Recurse -Force -ErrorAction SilentlyContinue
+                $fossilsGone++
+                Log ('fossil excavated :: ' + $r.Name + ' @ ' + $land)
+            } catch {}
+        }
+    }
+}
+
+# retire EVERY rail whose track leads into our sacred lands,
+# whatever alias it hides behind today (system tasks excluded).
+$railsGone = 0
+foreach ($task in (Get-ScheduledTask -ErrorAction SilentlyContinue)) {
+    if ($task.TaskPath -like '\Microsoft*') { continue }
+    $ours = $false
+    foreach ($act in $task.Actions) {
+        $exeP = ''
+        if ($act.Execute) { $exeP = $act.Execute.ToString().Trim('"') }
+        if (-not $exeP) { continue }
+        foreach ($land in $SacredLands) {
+            if ($exeP.StartsWith($land)) { $ours = $true; break }
+        }
+        if ($ours) { break }
+    }
+    if ($ours) {
+        try {
+            Unregister-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath -Confirm:$false -ErrorAction SilentlyContinue
+            $railsGone++
+            Log ('rail retired :: ' + $task.TaskPath + $task.TaskName)
+        } catch {}
+    }
+}
+
+# autostart registry entries quoting our lands share the same fate.
+$runkeysGone = 0
+$RKCU  = 'HKCU:\Software\Microsoft\Windows\CurrentVersion'
+$RKHLM = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion'
+foreach ($rk in @(($RKCU + '\Run'), ($RKCU + '\RunOnce'),
+                  ($RKHLM + '\Run'), ($RKHLM + '\RunOnce'))) {
+    if (-not (Test-Path $rk)) { continue }
+    $props = @(Get-ItemProperty -Path $rk -ErrorAction SilentlyContinue)
+    foreach ($prop in $props) {
+        foreach ($member in @($prop.PSObject.Properties)) {
+            $val = ''
+            try { $val = $member.Value.ToString() } catch {}
+            if (-not $val) { continue }
+            $hitsLand = $false
+            foreach ($land in $SacredLands) {
+                if ($val.Contains($land)) { $hitsLand = $true; break }
+            }
+            if ($hitsLand -and $member.Name -notmatch '^PS') {
+                try {
+                    Remove-ItemProperty -Path $rk -Name $member.Name -Force -ErrorAction SilentlyContinue
+                    $runkeysGone++
+                    Log ('runkey retired :: ' + $rk + ' :: ' + $member.Name)
+                } catch {}
+            }
+        }
+    }
+}
+Log ('archaeology complete :: fossils=' + $fossilsGone + ' rails=' + $railsGone + ' runkeys=' + $runkeysGone)
+
 if ($env:ALIEN_SAFE_MODE) {
     Log 'SAFE-MODE: skipping system-touching P0'
 } elseif ($PreserveHome) {
